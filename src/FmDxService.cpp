@@ -129,9 +129,9 @@ bool ReadDirectory(FmDxServer *out, uint16_t &count) {
     if (!body.data) return false;
     body.data[0] = 0;
     esp_http_client_config_t config = {};
-    config.url = "https://servers.fmdx.org/api";
+    config.url = "https://servers.fmdx.org/api/";
     config.crt_bundle_attach = esp_crt_bundle_attach;
-    config.timeout_ms = 10000;
+    config.timeout_ms = 20000;
     config.buffer_size = 1024;
     config.disable_auto_redirect = true;
     config.event_handler = HttpEvent; config.user_data = &body;
