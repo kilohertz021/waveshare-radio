@@ -6,6 +6,12 @@ Built and tested on **hardware V1: PCM5101 audio, 16 MB flash and 8 MB PSRAM**. 
 
 [Русская инструкция](README.ru.md) · [Upstream and third-party notices](THIRD_PARTY_NOTICES.md)
 
+| Player | OpenWebRX SDR | Weather |
+| :---: | :---: | :---: |
+| <img src="docs/images/player.png" height="240" alt="Internet-radio player on the round Waveshare display"> | <img src="docs/images/sdr.png" height="240" alt="OpenWebRX receiver connected to YU7OR / YT7ZT in Kula"> | <img src="docs/images/weather.png" height="240" alt="Novi Sad weather with temperature, humidity and wind"> |
+
+Photos of the tested V1 device.
+
 ## What it does
 
 Swipe horizontally between five persistent screens:
@@ -58,7 +64,7 @@ Replace `COM6` with the device's actual serial port. Initial installation uses U
 
 An inherited `V2` build environment is present, but has **not been validated on hardware** by this project. V1 is the supported target of this publication.
 
-`src/config.h` contains non-secret defaults such as timezone, weather location, volume and brightness. `src/secrets.h` is ignored by Git. With no secrets file, the project still compiles with empty Wi-Fi credentials.
+`src/config.h` contains non-secret defaults such as timezone, volume and brightness. See [Your weather location](#your-weather-location) and [Your default FM-DX server](#your-default-fm-dx-server) below for the settings stored in other files. `src/secrets.h` is ignored by Git. With no secrets file, the project still compiles with empty Wi-Fi credentials.
 
 ## Update over Wi-Fi
 
@@ -83,7 +89,10 @@ Personal firmware images and flash backups may contain embedded Wi-Fi credential
 ## Configuration and implementation
 
 - [`src/RadioStations.h`](src/RadioStations.h): station names and stream URLs.
-- [`src/config.h`](src/config.h): timezone, weather and general defaults.
+- [`src/config.h`](src/config.h): timezone, volume, brightness and general defaults.
+- [`src/WeatherService.cpp`](src/WeatherService.cpp): weather coordinates in `WEATHER_URL`.
+- [`src/ScreenNavigation.cpp`](src/ScreenNavigation.cpp): weather city caption and FM-DX display labels.
+- [`src/FmDxService.h`](src/FmDxService.h): default FM-DX receiver name and URL.
 - [`src/OwrxServers.h`](src/OwrxServers.h): country/server catalogue, TCP/TLS and ports.
 - [`src/OwrxScreen.cpp`](src/OwrxScreen.cpp): SDR screen and rim sensitivity.
 - [`src/OwrxService.cpp`](src/OwrxService.cpp): native OpenWebRX WebSocket control and audio.
@@ -93,6 +102,32 @@ Personal firmware images and flash backups may contain embedded Wi-Fi credential
 The modified audio library shares one I2S output between MP3 and decoded PCM sources. Its PCM queue is bounded; a brief backlog does not force a WebSocket reconnect. The OpenWebRX client merges differential configuration updates, preserving bandwidth, frequency and modulation across profile changes.
 
 Only the runtime portions of the vendored LVGL and audio libraries are included. Their large demos, examples and media are omitted; the original licence files and source notices are retained.
+
+### Your weather location
+
+The current location is set at build time; there is no city picker on the device.
+
+1. In [`src/WeatherService.cpp`](src/WeatherService.cpp), find `WEATHER_URL` and replace the values of `latitude=45.25167` and `longitude=19.83694` with your city's decimal coordinates. Use a dot as the decimal separator; keep the remaining URL parameters, including `wind_speed_unit=ms`, unchanged.
+2. In [`src/ScreenNavigation.cpp`](src/ScreenNavigation.cpp), inside `CreateWeatherScreen()`, replace the caption `"NOVI SAD"` with your city name. Uppercase ASCII text works with the included fonts.
+3. If you need a different local timezone, change `TIMEZONE_POSIX` in [`src/config.h`](src/config.h). This controls the local clock and weather-update time; changing coordinates alone does not change the timezone.
+4. Rebuild and upload the firmware. Weather refreshes automatically every 15 minutes while connected.
+
+### Your default FM-DX server
+
+In [`src/FmDxService.h`](src/FmDxService.h), change the `server` initializer in `FmDxSnapshot`:
+
+```cpp
+FmDxServer server = {"My receiver", "https://my-fmdx.example.org"};
+```
+
+Use the receiver's base URL, including its port or base path if needed. The client adds `/text` and `/audio` itself. The first entry in the FM-DX server list comes from this initializer.
+
+For consistent labels and catalogue filtering, also update:
+
+- [`src/ScreenNavigation.cpp`](src/ScreenNavigation.cpp): the strings `"kilohertz / YOUR SERVER"` in `RebuildFmList()` and `"kilohertz"` in `CreateFmDxScreen()` to your chosen display name.
+- [`src/FmDxService.cpp`](src/FmDxService.cpp): in `ReadDirectory()`, change the hostname fragment in `if (!strstr(url->valuestring, "kilohertz"))` to your default receiver's hostname, for example `"my-fmdx.example.org"`. This keeps the receiver that is already first from being added again by the public catalogue.
+
+Rebuild and upload after these changes. The FM-DX screen can also select public receivers at runtime; that selection currently lasts until the next restart. Use the initializer above to change the startup default permanently.
 
 ## Validation and limits
 
